@@ -72,6 +72,20 @@ const googleProvider = new firebase.auth.GoogleAuthProvider();
 
 let cloudSyncUser = null;
 
+// Validate gamestate structure to ensure type safety after JSON parsing.
+// Returns true if valid, false otherwise.
+function _isValidGameState(state) {
+  if (!state || typeof state !== 'object') return false;
+  if (typeof state.board !== 'object' || !state.board) return false;
+  if (typeof state.offsetX !== 'number' || typeof state.offsetY !== 'number') return false;
+  if (state.startingPosition && typeof state.startingPosition !== 'object') return false;
+  if (state.lastRevealedPosition && typeof state.lastRevealedPosition !== 'object') return false;
+  if (typeof state.score !== 'number' || state.score < 0) return false;
+  if (typeof state.gameOver !== 'boolean') return false;
+  if (typeof state.gameSeed !== 'number') return false;
+  return true;
+}
+
 async function pushGameStateToCloud() {
   if (!cloudSyncUser) return;
   const state = localStorage.getItem("minesweeperGameState");
@@ -99,6 +113,10 @@ async function pullGameStateFromCloud() {
     const { gameState } = doc.data();
     if (!gameState) return;
     const parsed = JSON.parse(gameState);
+    if (!_isValidGameState(parsed)) {
+      console.warn('[cloud-save] pull failed: invalid gamestate structure');
+      return;
+    }
     localStorage.setItem("minesweeperGameState", gameState);
     board = parsed.board;
     offsetX = parsed.offsetX;
@@ -557,6 +575,11 @@ function loadGameState() {
       gameState = JSON.parse(savedState);
     } catch (e) {
       console.error("Corrupted saved game state, resetting:", e);
+      localStorage.removeItem("minesweeperGameState");
+      return false;
+    }
+    if (!_isValidGameState(gameState)) {
+      console.error("Invalid game state structure, resetting");
       localStorage.removeItem("minesweeperGameState");
       return false;
     }
