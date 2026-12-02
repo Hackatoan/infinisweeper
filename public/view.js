@@ -39,6 +39,19 @@ document.addEventListener("keydown", handleKeyEvents);
 window.addEventListener("resize", onResize);
 document.addEventListener("DOMContentLoaded", onDOMContentLoaded);
 
+// Validate gamestate structure to ensure type safety after JSON parsing.
+function _isValidGameState(state) {
+  if (!state || typeof state !== 'object') return false;
+  if (typeof state.board !== 'object' || !state.board) return false;
+  if (typeof state.offsetX !== 'number' || typeof state.offsetY !== 'number') return false;
+  if (state.startingPosition && typeof state.startingPosition !== 'object') return false;
+  if (state.lastRevealedPosition && typeof state.lastRevealedPosition !== 'object') return false;
+  if (typeof state.score !== 'number' || state.score < 0) return false;
+  if (typeof state.gameOver !== 'boolean') return false;
+  if (typeof state.gameSeed !== 'number') return false;
+  return true;
+}
+
 // Function to calculate cell size
 function calculateCellSize() {
   const width = window.innerWidth;
@@ -320,7 +333,17 @@ function saveGameState() {
 function loadGameState() {
   const savedState = localStorage.getItem("minesweeperViewState") || localStorage.getItem("minesweeperGameState");
   if (savedState) {
-    const gameState = JSON.parse(savedState);
+    let gameState;
+    try {
+      gameState = JSON.parse(savedState);
+    } catch (e) {
+      console.error("Invalid game state JSON:", e);
+      return false;
+    }
+    if (!_isValidGameState(gameState)) {
+      console.error("Invalid game state structure");
+      return false;
+    }
     board = gameState.board;
     offsetX = gameState.offsetX;
     offsetY = gameState.offsetY;
